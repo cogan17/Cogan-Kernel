@@ -342,14 +342,22 @@ def check_ack(net, builds):
     # gitiles JSON of the release commit (the tag is peeled by ls-remote), after its ")]}'" guard line.
     meta = json.loads(net.http(f"{r.ACK}/+/{sha}?format=JSON").decode().split("\n", 1)[1])
     stable = {"tag": tag, "label": f"`{tag}` (6.1.{sublevel})", "date": gitiles_time(meta.get("committer", {}).get("time", ""))}
-    tags = [t for t, _ in releases]
-    newer_tags = tags[:tags.index(base_tag)] if base_tag in tags else []
+    # Newer than what was built: a release on a newer monthly branch than the newest built one, or a later
+    # release on a branch that was built. The second was missed before (Cek pembaruan run 46, 14 Des 2026:
+    # android14-6.1-2026-06_r22 for 6.1.172 sorts below the built 2026-09_r10 and went unreported).
+    built_r = {}
+    for t in built:
+        year, month, rel = ack_key(t)
+        built_r[(year, month)] = max(built_r.get((year, month), 0), rel)
+    newest_branch = ack_key(base_tag)[:2] if base_tag else None
+    newer_tags = [t for t, _ in releases if base_tag and (
+        ack_key(t)[:2] > newest_branch or ack_key(t)[2] > built_r.get(ack_key(t)[:2], 1 << 30))]
     shown = ", ".join(f"`{t}`" for t in newer_tags[:8])
     more = len(newer_tags) - 8
     lines = ([{"id": "Rilis ACK baru: " + shown + (f" dan {more} lainnya" if more > 0 else ""),
                "en": "New ACK releases: " + shown + (f" and {more} more" if more > 0 else "")}] if newer_tags else [])
     return item("ack", "ACK android14-6.1", base={"label": f"`{base_tag}`"} if base_tag else None, stable=stable,
-                status="unknown" if not base_tag else "same" if base_tag == tag else "new", lines=lines)
+                status="unknown" if not base_tag else "new" if newer_tags else "same", lines=lines)
 
 
 def check_susfs(net, builds):

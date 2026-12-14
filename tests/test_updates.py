@@ -227,6 +227,36 @@ class UpdatesTest(unittest.TestCase):
         self.assertLess(text.index("🇮🇩"), text.index("🇬🇧"))
         self.assertNotIn("![shot]", text)                                     # release notes without images
 
+    def test_ack_reports_a_later_release_on_an_older_built_branch(self):
+        # Cek pembaruan run 46 (14 Des 2026): 2026-06_r22 (6.1.172) sorted below the built 2026-09_r10 and was not
+        # reported. Later releases on a built branch count; a branch that was never built (2025-08) does not.
+        import base64
+
+        class Net:
+            def ls_remote(self, url, pattern):
+                return {f"refs/tags/android14-6.1-{t}": str(i) * 40 for i, t in enumerate(
+                    ("2026-12_r1", "2026-09_r11", "2026-09_r10", "2026-06_r22", "2026-06_r21", "2025-08_r12"))}
+
+            def http(self, url):
+                if "Makefile" in url:
+                    return base64.b64encode(b"SUBLEVEL = 182\n")
+                return b")]}'\n" + json.dumps({"committer": {"time": "Tue Dec 01 17:31:18 2026 +0000"}}).encode()
+
+        def builds(*tags):
+            return {"KSU": {"snap": {"ack": [{"tag": f"android14-6.1-{t}"} for t in tags]}}}
+
+        found = u.check_ack(Net(), builds("2026-06_r21", "2026-09_r10"))
+        self.assertEqual(found["status"], "new")
+        self.assertEqual(found["lines"][0]["id"], "Rilis ACK baru: `android14-6.1-2026-12_r1`, "
+                                                  "`android14-6.1-2026-09_r11`, `android14-6.1-2026-06_r22`")
+        # Only the 172 branch moved: still new, and the newest stable tag is not what was built.
+        found = u.check_ack(Net(), builds("2026-06_r21", "2026-09_r11", "2026-12_r1"))
+        self.assertEqual(found["status"], "new")
+        self.assertEqual(found["lines"][0]["en"], "New ACK releases: `android14-6.1-2026-06_r22`")
+        found = u.check_ack(Net(), builds("2026-06_r22", "2026-09_r11", "2026-12_r1"))
+        self.assertEqual(found["status"], "same")
+        self.assertEqual(found["lines"], [])
+
     def test_all_the_same_and_bakasu_blocked(self):
         _, found, text = self.run_check(ack="android14-6.1-2026-09_r4", susfs=SUSFS_OLD, nomount="v2.2.0", sidex="5" * 40,
                                         bakasu=("SUSFS diblokir di BakaSU / SUSFS blocked in BakaSU", "`my_setprocattr` missing"))
