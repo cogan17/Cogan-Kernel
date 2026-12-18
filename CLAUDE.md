@@ -77,7 +77,7 @@ Nama repo **`cogan17/Cogan-Kernel`** sejak 24 Okt 2026 (owner; sebelumnya `cogan
 ## Uji sublevel: bukti compile, bukan satu per satu di HP
 
 - Owner **tidak** menguji sublevel satu per satu di HP. Jangan pernah meminta owner mem-flash sublevel hanya untuk mengecek kompatibilitasnya.
-- Kompatibilitas dibuktikan di CI. Claude boleh menjalankan build tanpa rilis, karena tidak membuat rilis dan tidak menyentuh HP.
+- Kompatibilitas dibuktikan di CI. **Claude tidak menjalankan build kernel tanpa izin owner** (owner 18 Des 2026: "Jangan kamu lakukan build kernel untuk seterusnya tanpa seizin saya"): Cogan Kernel Builder, juga Release Type CI tanpa rilis, hanya dijalankan setelah owner mengizinkannya di percakapan itu. Bukti lokal (patch dipasang pada sumber ACK sungguhan, tes) tetap dikerjakan dulu; lalu minta izin, atau owner yang menjalankan Builder.
 - **Uji HP hanya untuk build yang akan dirilis**, satu build saja. Label "diuji di HP" hanya untuk build yang benar-benar diuji owner.
 
 ## Checkpoint
