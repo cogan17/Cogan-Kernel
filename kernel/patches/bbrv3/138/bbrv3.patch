@@ -113,8 +113,7 @@ diff --git a/include/net/inet_connection_sock.h b/include/net/inet_connection_so
 index 8986d7482..a0cbfe7c5 100644
 --- a/include/net/inet_connection_sock.h
 +++ b/include/net/inet_connection_sock.h
-@@ -140,8 +140,8 @@ struct inet_connection_sock {
- 
+@@ -141,6 +141,6 @@ struct inet_connection_sock {
  	ANDROID_KABI_RESERVE(1);
  
 -	u64			  icsk_ca_priv[104 / sizeof(u64)];
@@ -123,7 +122,6 @@ index 8986d7482..a0cbfe7c5 100644
 +	u64			  icsk_ca_priv[ICSK_CA_PRIV_SIZE / sizeof(u64)];
  };
  
- #define ICSK_TIME_RETRANS	1	/* Retransmit timer */
 diff --git a/include/net/netns/ipv4.h b/include/net/netns/ipv4.h
 index 408c70a83..c46891074 100644
 --- a/include/net/netns/ipv4.h
