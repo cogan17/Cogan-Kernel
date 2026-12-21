@@ -122,6 +122,26 @@ else
 fi
 echo "::endgroup::"
 
+# Resume hang after an aborted suspend (Issue #199, 22 Dec 2026, 6.1.182): Linux stable 6.1.181 took upstream
+# "PM: sleep: Use complete() in device_pm_sleep_init()" (3855941f1e40), which relies on dpm_clear_async_state()
+# reinitialising every completion before each phase. 6.1 has no such function: a device that was never suspended
+# keeps a single-use token, so after a cancelled suspend a second waiter blocks forever and user space stays frozen.
+# Stable 6.1.187 reverts it (3dfb3f82e043, applied here as it is); ACK releases with complete_all() are left alone.
+group "PM sleep: complete_all() in device_pm_sleep_init (Linux 6.1.187 revert)"
+PM_INIT="$(grep -A1 -Fx $'\tinit_completion(&dev->power.completion);' "$KSRC/drivers/base/power/main.c" | sed -n 2p)"
+case "$PM_INIT" in
+  $'\tcomplete_all(&dev->power.completion);')
+    PM_SLEEP_INIT="present"
+    log "ACK $ACK_TAG keeps complete_all(): nothing to apply" ;;
+  $'\tcomplete(&dev->power.completion);')
+    apply "$HERE/patches/pm-sleep-init-complete-all.patch" || fail "PM sleep revert does not fit ACK 6.1.$SUBLEVEL"
+    PM_SLEEP_INIT="reverted"
+    log "Applied: stable 6.1.y 3dfb3f82e043 (Revert \"PM: sleep: Use complete() in device_pm_sleep_init()\")" ;;
+  *)
+    fail "device_pm_sleep_init() in ACK $ACK_TAG is neither complete() nor complete_all(): check Issue #199 again" ;;
+esac
+echo "::endgroup::"
+
 # Stock vendor hooks (Issue #105). The phone's stock kernel (ACK 2025-06_r11) has two ACK commits that
 # add scheduler vendor hooks the vendor modules use; the 2025-06 and 2025-09 release branches got them in
 # September 2025, the 2025-07 branch (6.1.141) never did. Applied as they are when missing, strictly;
@@ -493,6 +513,7 @@ echo "::endgroup::"
   echo "SUSFS_MODULES=$([ "$SUSFS_ON" = true ] && { snap susfs_hybrid.tag >/dev/null 2>&1 && echo "sidex15 hybrid_susfs" || echo sidex15; } || echo -)"
   echo "BBG_COMMIT=$([ "${BBG:-true}" = "true" ] && snap bbg.commit || echo -)"
   echo "CVE_2026_53163=$CVE_2026_53163"
+  echo "PM_SLEEP_INIT=$PM_SLEEP_INIT"
   echo "STOCK_VENDOR_HOOKS=$STOCK_VENDOR_HOOKS"
   echo "HYPEROS302=$HYPEROS302"
   # Pilih sumber (owner 2026-11-06): newest, or stable = the components of the last good build #SOURCE_RUN.
